@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(grep -E '\\\\.\\(env|config|json|js|ts\\)$|package\\\\.json|tsconfig')",
+      "Bash(npx create-next-app@latest . --typescript --tailwind --app --no-src-dir --import-alias \"@/*\" --yes)",
+      "Bash(npx create-next-app@latest . --typescript --tailwind --app --no-src-dir --import-alias \"@/*\" --yes --no-validate-project-name)",
+      "Bash(npm install:*)",
+      "Bash(npx tsc:*)",
+      "Bash(npx hardhat:*)",
+      "Bash(TS_NODE_PROJECT=tsconfig.hardhat.json npx hardhat test)",
+      "Bash(npx next:*)",
+      "Bash(rm -f app/strategy/page.tsx app/deposit/page.tsx app/performance/page.tsx)",
+      "Bash(rmdir app/strategy app/deposit app/performance)"
+    ]
+  }
+}
