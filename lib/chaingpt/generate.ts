@@ -3,7 +3,7 @@ import type { StrategyConfig, RiskLevel } from "@/types/strategy";
 const CHAINGPT_API_URL = "https://api.chaingpt.org/chat/completions";
 
 const STRATEGY_SYSTEM_PROMPT = `You are a DeFi strategy configuration assistant.
-When given a user's investment goal, respond with ONLY a valid JSON object — no markdown, no explanation, no code fences.
+When given a user's investment goal, respond with ONLY a valid JSON object - no markdown, no explanation, no code fences.
 
 The JSON must exactly match this schema:
 {
@@ -36,30 +36,13 @@ export class ChainGPTAPIError extends Error {
   }
 }
 
-const CANNED_STRATEGY: StrategyConfig = {
-  id: "yield-stable-custom",
-  name: "Custom Stable Yield",
-  description: "Auto-compounding stablecoin lending across top lending protocols.",
-  riskLevel: "conservative",
-  targetAPY: 520,
-  allocationParams: { aave: 55, compound: 45 },
-  protocols: ["Aave", "Compound"],
-  createdAt: 0,
-};
-
 export async function generateStrategyConfig(
   prompt: string
 ): Promise<StrategyConfig> {
-  // Dev mock: avoids burning API credits
-  if (process.env.CHAINGPT_MOCK === "true") {
-    await new Promise<void>((r) => setTimeout(r, 800));
-    return { ...CANNED_STRATEGY, createdAt: Math.floor(Date.now() / 1000) };
-  }
-
   const apiKey = process.env.CHAINGPT_API_KEY;
   if (!apiKey) {
     throw new ChainGPTAPIError(
-      "CHAINGPT_API_KEY is not set. Add it to .env.local or set CHAINGPT_MOCK=true for dev.",
+      "CHAINGPT_API_KEY is not set. Add it to your environment before using strategy generation.",
       500,
       "MISSING_API_KEY"
     );
@@ -91,7 +74,11 @@ export async function generateStrategyConfig(
 
   if (!response.ok) {
     let body = "";
-    try { body = await response.text(); } catch { /* ignore */ }
+    try {
+      body = await response.text();
+    } catch {
+      body = "";
+    }
     throw new ChainGPTAPIError(
       `ChainGPT API error ${response.status}: ${body.slice(0, 300)}`,
       response.status
@@ -144,7 +131,6 @@ function extractContent(data: unknown): string {
 }
 
 function parseAndValidateStrategyConfig(content: string): StrategyConfig {
-  // Strip markdown code fences if ChainGPT added them
   const cleaned = content.replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "").trim();
 
   let parsed: unknown;
@@ -188,13 +174,29 @@ function validateStrategyConfig(raw: unknown): StrategyConfig {
   }
 
   if (typeof r["targetAPY"] !== "number" || r["targetAPY"] <= 0) {
-    throw new ChainGPTAPIError("Invalid targetAPY: must be a positive number (basis points)", 502, "INVALID_FIELD");
+    throw new ChainGPTAPIError(
+      "Invalid targetAPY: must be a positive number (basis points)",
+      502,
+      "INVALID_FIELD"
+    );
   }
-  if (typeof r["allocationParams"] !== "object" || r["allocationParams"] === null || Array.isArray(r["allocationParams"])) {
-    throw new ChainGPTAPIError("Invalid allocationParams: must be a non-null object", 502, "INVALID_FIELD");
+  if (
+    typeof r["allocationParams"] !== "object" ||
+    r["allocationParams"] === null ||
+    Array.isArray(r["allocationParams"])
+  ) {
+    throw new ChainGPTAPIError(
+      "Invalid allocationParams: must be a non-null object",
+      502,
+      "INVALID_FIELD"
+    );
   }
   if (!Array.isArray(r["protocols"]) || r["protocols"].length === 0) {
-    throw new ChainGPTAPIError("Invalid protocols: must be a non-empty array", 502, "INVALID_FIELD");
+    throw new ChainGPTAPIError(
+      "Invalid protocols: must be a non-empty array",
+      502,
+      "INVALID_FIELD"
+    );
   }
 
   return {

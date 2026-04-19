@@ -1,78 +1,94 @@
-import { ethers } from "hardhat";
+import { ethers, network } from "hardhat";
 import fs from "fs";
 import path from "path";
 
+function requireEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`Missing required environment variable: ${name}`);
+  }
+  return value;
+}
+
 async function main() {
   const [deployer] = await ethers.getSigners();
+  const assetAddress = requireEnv("VAULT_ASSET_ADDRESS");
+  const executorAddress = requireEnv("VAULT_EXECUTOR_ADDRESS");
+
   console.log("Deploying with account:", deployer.address);
+  console.log("Underlying asset:", assetAddress);
+  console.log("Executor:", executorAddress);
 
-  // ── 1. Deploy MockUSDC ──────────────────────────────────────────────────
-  const USDCFactory = await ethers.getContractFactory("MockUSDC");
-  const usdc = await USDCFactory.deploy();
-  await usdc.waitForDeployment();
-  const usdcAddress = await usdc.getAddress();
-  console.log("MockUSDC deployed:", usdcAddress);
+  const asset = await ethers.getContractAt(
+    [
+      "function decimals() view returns (uint8)",
+      "function symbol() view returns (string)",
+    ],
+    assetAddress
+  );
 
-  // ── 2. Deploy ConfidentialToken ─────────────────────────────────────────
-  const TokenFactory = await ethers.getContractFactory("ConfidentialToken");
-  const token = await TokenFactory.deploy("Vault Share", "vSHARE");
+  const assetDecimals = Number(await asset.decimals());
+  const assetSymbol = await asset.symbol();
+
+  const TokenFactory = await ethers.getContractFactory("VaultShareToken");
+  const token = await TokenFactory.deploy(
+    `Strategy Vault Share (${assetSymbol})`,
+    `sv${assetSymbol}`,
+    assetDecimals
+  );
   await token.waitForDeployment();
   const tokenAddress = await token.getAddress();
-  console.log("ConfidentialToken deployed:", tokenAddress);
+  console.log("VaultShareToken deployed:", tokenAddress);
 
-  // ── 3. Deploy VaultCore ─────────────────────────────────────────────────
-  // executor = deployer for local dev; update via setExecutor() if needed
   const VaultFactory = await ethers.getContractFactory("VaultCore");
-  const vault = await VaultFactory.deploy(usdcAddress, tokenAddress, deployer.address);
+  const vault = await VaultFactory.deploy(assetAddress, tokenAddress, executorAddress);
   await vault.waitForDeployment();
   const vaultAddress = await vault.getAddress();
   console.log("VaultCore deployed:", vaultAddress);
 
-  // ── 4. Transfer ConfidentialToken ownership to VaultCore ────────────────
   await token.transferOwnership(vaultAddress);
-  console.log("ConfidentialToken ownership transferred to VaultCore");
+  console.log("VaultShareToken ownership transferred to VaultCore");
 
-  // ── 5. Mint 10,000 USDC to deployer for testing ─────────────────────────
-  const mintAmount = 10_000_000_000n; // 10,000 USDC (6 decimals)
-  await usdc.mint(deployer.address, mintAmount);
-  console.log("Minted 10,000 USDC to deployer");
-
-  // ── 6. Write deployments JSON ───────────────────────────────────────────
+  const chainId = Number((await ethers.provider.getNetwork()).chainId);
   const deploymentsDir = path.join(__dirname, "..", "deployments");
   if (!fs.existsSync(deploymentsDir)) fs.mkdirSync(deploymentsDir);
 
   const deployment = {
-    network: "localhost",
-    chainId: 31337,
+    network: network.name,
+    chainId,
     deployer: deployer.address,
+    executor: executorAddress,
+    asset: {
+      address: assetAddress,
+      symbol: assetSymbol,
+      decimals: assetDecimals,
+    },
     contracts: {
-      MockUSDC: usdcAddress,
-      ConfidentialToken: tokenAddress,
+      VaultShareToken: tokenAddress,
       VaultCore: vaultAddress,
     },
     abis: {
-      MockUSDC: (await ethers.getContractFactory("MockUSDC")).interface.formatJson(),
-      ConfidentialToken: (await ethers.getContractFactory("ConfidentialToken")).interface.formatJson(),
+      VaultShareToken: (await ethers.getContractFactory("VaultShareToken")).interface.formatJson(),
       VaultCore: (await ethers.getContractFactory("VaultCore")).interface.formatJson(),
     },
   };
 
-  const deploymentsPath = path.join(deploymentsDir, "localhost.json");
+  const deploymentsPath = path.join(deploymentsDir, `${network.name}.json`);
   fs.writeFileSync(deploymentsPath, JSON.stringify(deployment, null, 2));
   console.log("Deployments written to:", deploymentsPath);
 
-  // ── 7. Write .env.local with contract addresses ─────────────────────────
   const envContent = [
     `NEXT_PUBLIC_VAULT_ADDRESS=${vaultAddress}`,
-    `NEXT_PUBLIC_USDC_ADDRESS=${usdcAddress}`,
+    `NEXT_PUBLIC_USDC_ADDRESS=${assetAddress}`,
     `NEXT_PUBLIC_SHARE_TOKEN_ADDRESS=${tokenAddress}`,
-    `NEXT_PUBLIC_CHAIN_ID=31337`,
+    `NEXT_PUBLIC_CHAIN_ID=${chainId}`,
+    `NEXT_PUBLIC_ASSET_DECIMALS=${assetDecimals}`,
+    `NEXT_PUBLIC_ASSET_SYMBOL=${assetSymbol}`,
   ].join("\n") + "\n";
 
   const envPath = path.join(__dirname, "..", ".env.local.generated");
   fs.writeFileSync(envPath, envContent);
   console.log("Contract addresses written to .env.local.generated");
-  console.log("\n⚠️  Copy .env.local.generated content into your .env.local file");
 }
 
 main().catch((err) => {

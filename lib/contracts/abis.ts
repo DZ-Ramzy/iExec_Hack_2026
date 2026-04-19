@@ -1,5 +1,5 @@
-// ABI fragments — only what the frontend needs.
-// Full ABIs live in deployments/localhost.json after deploy.
+// ABI fragments used by the frontend and executor routes.
+// Full ABIs live in deployments/<network>.json after deploy.
 
 export const VAULT_ABI = [
   // Read
@@ -19,7 +19,7 @@ export const VAULT_ABI = [
   // Events
   "event Deposited(address indexed user, uint256 assets, uint256 shares)",
   "event Withdrawn(address indexed user, uint256 shares, uint256 assets)",
-  "event StrategyExecuted(bytes32 indexed resultHash, uint256 newAPY, uint256 timestamp)",
+  "event StrategySettled(bytes32 indexed resultHash, uint256 reportedAPY, uint256 timestamp, address indexed executor)",
 ] as const;
 
 export const ERC20_ABI = [
@@ -29,9 +29,4 @@ export const ERC20_ABI = [
   "function transfer(address to, uint256 amount) returns (bool)",
   "function decimals() view returns (uint8)",
   "function symbol() view returns (string)",
-] as const;
-
-export const CONFIDENTIAL_TOKEN_ABI = [
-  "function balanceOf(address account) view returns (uint256)",
-  "function encryptedBalanceOf(address account) view returns (bytes32)",
 ] as const;

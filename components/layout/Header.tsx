@@ -20,10 +20,10 @@ export function Header() {
 
             <div className="leading-none">
               <span className="vault-wordmark block text-lg font-semibold text-white">
-                Private Vault
+                Strategy Vault
               </span>
               <span className="mt-1 block text-[10px] uppercase tracking-[0.24em] text-gray-500">
-                Confidential capital
+                Public testnet execution
               </span>
             </div>
           </Link>

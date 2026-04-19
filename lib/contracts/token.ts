@@ -4,10 +4,9 @@ import {
   type WalletClient,
   parseAbi,
 } from "viem";
-import { ERC20_ABI, CONFIDENTIAL_TOKEN_ABI } from "./abis";
+import { ERC20_ABI } from "./abis";
 
 const erc20Abi = parseAbi(ERC20_ABI);
-const confTokenAbi = parseAbi(CONFIDENTIAL_TOKEN_ABI);
 
 export async function getTokenBalance(
   publicClient: PublicClient,
@@ -57,17 +56,4 @@ export async function approveToken(
 
   await publicClient.waitForTransactionReceipt({ hash });
   return hash;
-}
-
-export async function getEncryptedBalance(
-  publicClient: PublicClient,
-  shareTokenAddress: Address,
-  owner: Address
-): Promise<`0x${string}`> {
-  return publicClient.readContract({
-    address: shareTokenAddress,
-    abi: confTokenAbi,
-    functionName: "encryptedBalanceOf",
-    args: [owner],
-  }) as Promise<`0x${string}`>;
 }

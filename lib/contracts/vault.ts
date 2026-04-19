@@ -6,7 +6,7 @@ import {
   parseAbiItem,
 } from "viem";
 import { VAULT_ABI } from "./abis";
-import { getTokenBalance, getEncryptedBalance } from "./token";
+import { getTokenBalance } from "./token";
 import type { VaultStats, UserPosition } from "@/types/vault";
 import type { ExecutionResult } from "@/types/strategy";
 
@@ -53,15 +53,11 @@ export async function getUserPosition(
   shareTokenAddress: Address,
   userAddress: Address
 ): Promise<UserPosition> {
-  const [shares, encryptedBalance] = await Promise.all([
-    getTokenBalance(publicClient, shareTokenAddress, userAddress),
-    getEncryptedBalance(publicClient, shareTokenAddress, userAddress),
-  ]);
+  const shares = await getTokenBalance(publicClient, shareTokenAddress, userAddress);
 
   return {
     shares,
-    encryptedBalance,
-    depositedAt: 0, // not tracked on-chain in MVP
+    depositedAt: 0,
   };
 }
 
@@ -109,29 +105,6 @@ export async function withdrawFromVault(
   return hash;
 }
 
-export async function settleVault(
-  walletClient: WalletClient,
-  publicClient: PublicClient,
-  vaultAddress: Address,
-  resultHash: `0x${string}`,
-  newAPY: bigint
-): Promise<`0x${string}`> {
-  const account = walletClient.account;
-  if (!account) throw new Error("No account connected");
-
-  const hash = await walletClient.writeContract({
-    address: vaultAddress,
-    abi: vaultAbi,
-    functionName: "settle",
-    args: [resultHash, newAPY],
-    account,
-    chain: walletClient.chain ?? null,
-  });
-
-  await publicClient.waitForTransactionReceipt({ hash });
-  return hash;
-}
-
 export async function previewDeposit(
   publicClient: PublicClient,
   vaultAddress: Address,
@@ -166,7 +139,7 @@ export async function getExecutionHistory(
   const logs = await publicClient.getLogs({
     address: vaultAddress,
     event: parseAbiItem(
-      "event StrategyExecuted(bytes32 indexed resultHash, uint256 newAPY, uint256 timestamp)"
+      "event StrategySettled(bytes32 indexed resultHash, uint256 reportedAPY, uint256 timestamp, address indexed executor)"
     ),
     fromBlock,
   });
@@ -174,9 +147,9 @@ export async function getExecutionHistory(
   return logs.map((log) => ({
     strategyId: "on-chain",
     resultHash: log.args.resultHash as `0x${string}`,
-    reportedAPY: Number(log.args.newAPY ?? 0n),
-    pnlBps: 0,
+    reportedAPY: Number(log.args.reportedAPY ?? 0n),
     executedAt: Number(log.args.timestamp ?? 0n),
-    mockSignature: "0x" as `0x${string}`,
+    txHash: log.transactionHash,
+    executor: (log.args.executor ?? "0x") as `0x${string}`,
   }));
 }

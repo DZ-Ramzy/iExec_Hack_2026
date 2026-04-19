@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { formatUnits } from "viem";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import type { Address } from "viem";
 import { DepositForm } from "@/components/vault/DepositForm";
@@ -19,6 +20,8 @@ import type { DepositState, WithdrawState, VaultStats as VaultStatsType, UserPos
 const VAULT_ADDRESS = (process.env.NEXT_PUBLIC_VAULT_ADDRESS ?? "") as Address;
 const USDC_ADDRESS = (process.env.NEXT_PUBLIC_USDC_ADDRESS ?? "") as Address;
 const SHARE_ADDRESS = (process.env.NEXT_PUBLIC_SHARE_TOKEN_ADDRESS ?? "") as Address;
+const ASSET_SYMBOL = process.env.NEXT_PUBLIC_ASSET_SYMBOL ?? "USDC";
+const ASSET_DECIMALS = Number(process.env.NEXT_PUBLIC_ASSET_DECIMALS ?? 6);
 
 function ConnectPrompt() {
   return (
@@ -59,6 +62,8 @@ export default function DepositPage() {
       if (pos.shares > 0n) {
         const assets = await previewWithdraw(publicClient, VAULT_ADDRESS, pos.shares);
         setPreviewAssets(assets);
+      } else {
+        setPreviewAssets(0n);
       }
     } catch (err) {
       console.error("Failed to refresh data:", err);
@@ -75,7 +80,6 @@ export default function DepositPage() {
     if (!walletClient || !publicClient || !address) return;
     setDepositError(null);
     try {
-      // Check allowance
       const allowance = await getAllowance(publicClient, USDC_ADDRESS, address, VAULT_ADDRESS);
       if (allowance < amount) {
         setDepositState("approving");
@@ -92,7 +96,7 @@ export default function DepositPage() {
       setTimeout(() => setDepositState("idle"), 3000);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      setDepositError(msg.length > 120 ? msg.slice(0, 120) + "…" : msg);
+      setDepositError(msg.length > 120 ? msg.slice(0, 120) + "..." : msg);
       setDepositState("error");
       setTimeout(() => setDepositState("idle"), 5000);
     }
@@ -109,7 +113,7 @@ export default function DepositPage() {
       setTimeout(() => setWithdrawState("idle"), 3000);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      setWithdrawError(msg.length > 120 ? msg.slice(0, 120) + "…" : msg);
+      setWithdrawError(msg.length > 120 ? msg.slice(0, 120) + "..." : msg);
       setWithdrawState("error");
       setTimeout(() => setWithdrawState("idle"), 5000);
     }
@@ -129,12 +133,17 @@ export default function DepositPage() {
       <div>
         <h1 className="text-2xl font-bold text-white">Deposit & Withdraw</h1>
         <p className="mt-1 text-sm text-gray-400">
-          Vault shares are minted as Confidential Tokens — your balance is encrypted.
+          Vault shares are standard ERC-20 receipts backed by the vault asset on public testnet.
         </p>
       </div>
 
       {vaultStats && <VaultStats stats={vaultStats} isLoading={statsLoading} />}
-      {!vaultStats && statsLoading && <VaultStats stats={{ totalAssets: 0n, totalShares: 0n, currentAPY: 0, lastSettleTimestamp: 0 }} isLoading={true} />}
+      {!vaultStats && statsLoading && (
+        <VaultStats
+          stats={{ totalAssets: 0n, totalShares: 0n, currentAPY: 0, lastSettleTimestamp: 0 }}
+          isLoading={true}
+        />
+      )}
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <div className="rounded-xl border border-border-subtle bg-bg-card p-6">
@@ -160,9 +169,9 @@ export default function DepositPage() {
           )}
           {position && position.shares > 0n && (
             <div className="mt-4 rounded-lg bg-bg-dark border border-border-subtle px-3 py-2">
-              <p className="text-xs text-gray-500">Encrypted balance</p>
-              <p className="font-mono text-xs text-gray-400 mt-0.5 break-all">
-                {position.encryptedBalance.slice(0, 18)}…
+              <p className="text-xs text-gray-500">Share balance</p>
+              <p className="font-mono text-sm text-gray-300 mt-0.5">
+                {formatUnits(position.shares, ASSET_DECIMALS)} {ASSET_SYMBOL}
               </p>
             </div>
           )}

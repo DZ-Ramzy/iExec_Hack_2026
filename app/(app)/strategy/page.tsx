@@ -1,41 +1,41 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useAccount, usePublicClient, useWalletClient } from "wagmi";
-import type { Address } from "viem";
+import { useAccount } from "wagmi";
 import { StrategyCard } from "@/components/strategy/StrategyCard";
 import { StrategyGenerator } from "@/components/strategy/StrategyGenerator";
 import { RiskScore } from "@/components/strategy/RiskScore";
-import type { StrategyConfig, ExecutionResult, ExecutionState } from "@/types/strategy";
+import type {
+  StrategyConfig,
+  ExecutionJob,
+  ExecutionState,
+} from "@/types/strategy";
 import type { RiskAssessment } from "@/types/chaingpt";
 import { STRATEGY_TEMPLATES } from "@/lib/strategies/templates";
-import { settleVault } from "@/lib/contracts/vault";
 
-const VAULT_ADDRESS = (process.env.NEXT_PUBLIC_VAULT_ADDRESS ?? "") as Address;
+const EXECUTION_LABELS: Record<Exclude<ExecutionState, "idle" | "error">, string> = {
+  submitting: "Submitting strategy request...",
+  queued: "Queued for backend executor review...",
+  settling: "Executor is settling the request on-chain...",
+  complete: "Execution request settled on-chain.",
+};
+
+const explorerBase =
+  process.env.NEXT_PUBLIC_BLOCK_EXPLORER_URL || "https://sepolia.arbiscan.io";
+const POLL_INTERVAL_MS = 4_000;
 
 function ConnectPrompt() {
   return (
     <div className="rounded-xl border border-border-subtle bg-bg-card p-8 text-center">
-      <p className="text-gray-400">Connect your wallet to select and execute a strategy.</p>
+      <p className="text-gray-400">Connect your wallet to submit a strategy request.</p>
     </div>
   );
 }
 
-const EXECUTION_LABELS: Record<ExecutionState, string> = {
-  idle: "",
-  generating: "Encrypting strategy config…",
-  "enclave-running": "Executing inside secure enclave…",
-  settling: "Settling result on-chain…",
-  complete: "Execution complete. Result settled on-chain.",
-  error: "",
-};
-
 export default function StrategyPage() {
   const router = useRouter();
   const { isConnected } = useAccount();
-  const publicClient = usePublicClient();
-  const { data: walletClient } = useWalletClient();
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [generatedStrategy, setGeneratedStrategy] = useState<StrategyConfig | null>(null);
@@ -45,12 +45,53 @@ export default function StrategyPage() {
   const [executionState, setExecutionState] = useState<ExecutionState>("idle");
   const [executionError, setExecutionError] = useState<string | null>(null);
   const [showAggressiveModal, setShowAggressiveModal] = useState(false);
+  const [activeJob, setActiveJob] = useState<ExecutionJob | null>(null);
 
   const allStrategies = generatedStrategy
     ? [generatedStrategy, ...STRATEGY_TEMPLATES]
     : STRATEGY_TEMPLATES;
 
   const selectedStrategy = allStrategies.find((s) => s.id === selectedId) ?? null;
+
+  useEffect(() => {
+    if (!activeJob || activeJob.status === "settled" || activeJob.status === "failed") {
+      return;
+    }
+
+    const interval = window.setInterval(async () => {
+      try {
+        const res = await fetch(`/api/execution-status?id=${activeJob.id}`, {
+          cache: "no-store",
+        });
+        if (!res.ok) {
+          const err = (await res.json()) as { error: string };
+          throw new Error(err.error ?? "Failed to refresh execution status");
+        }
+
+        const data = (await res.json()) as { job: ExecutionJob };
+        setActiveJob(data.job);
+
+        if (data.job.status === "running") {
+          setExecutionState("settling");
+        } else if (data.job.status === "settled") {
+          setExecutionState("complete");
+          window.setTimeout(() => {
+            router.push("/performance");
+          }, 2000);
+        } else if (data.job.status === "failed") {
+          setExecutionError(data.job.error ?? "Execution failed");
+          setExecutionState("error");
+        } else {
+          setExecutionState("queued");
+        }
+      } catch (err) {
+        setExecutionError(err instanceof Error ? err.message : String(err));
+        setExecutionState("error");
+      }
+    }, POLL_INTERVAL_MS);
+
+    return () => window.clearInterval(interval);
+  }, [activeJob, router]);
 
   async function fetchRiskScore(strategy: StrategyConfig) {
     setRiskLoading(true);
@@ -96,16 +137,13 @@ export default function StrategyPage() {
   }
 
   async function executeStrategy() {
-    if (!selectedStrategy || !walletClient || !publicClient) return;
-    if (!VAULT_ADDRESS) {
-      setExecutionError("Vault address not configured. Run the deploy script first.");
-      return;
-    }
+    if (!selectedStrategy) return;
 
     setExecutionError(null);
+    setActiveJob(null);
+
     try {
-      // Step 1: Encrypt config + call NOX execution API
-      setExecutionState("generating");
+      setExecutionState("submitting");
       const strategyWithTimestamp = {
         ...selectedStrategy,
         createdAt: selectedStrategy.createdAt || Math.floor(Date.now() / 1000),
@@ -122,29 +160,12 @@ export default function StrategyPage() {
         throw new Error(err.error ?? "Execution failed");
       }
 
-      setExecutionState("enclave-running");
-      // The API already did the 2s mock delay; this state shows briefly
-      await new Promise<void>((r) => setTimeout(r, 500));
-
-      const result = (await res.json()) as ExecutionResult;
-
-      // Step 2: Settle on-chain
-      setExecutionState("settling");
-      await settleVault(
-        walletClient,
-        publicClient,
-        VAULT_ADDRESS,
-        result.resultHash,
-        BigInt(result.reportedAPY)
-      );
-
-      setExecutionState("complete");
-      setTimeout(() => {
-        router.push("/performance");
-      }, 2000);
+      const data = (await res.json()) as { job: ExecutionJob };
+      setActiveJob(data.job);
+      setExecutionState("queued");
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      setExecutionError(msg.length > 200 ? msg.slice(0, 200) + "…" : msg);
+      setExecutionError(msg.length > 200 ? msg.slice(0, 200) + "..." : msg);
       setExecutionState("error");
     }
   }
@@ -179,14 +200,12 @@ export default function StrategyPage() {
       <div>
         <h1 className="text-2xl font-bold text-white">Strategy</h1>
         <p className="mt-1 text-sm text-gray-400">
-          Select a template or generate a custom strategy with AI.
+          Select a mandate or generate one with AI, then send it to the executor for on-chain settlement.
         </p>
       </div>
 
-      {/* AI Generator */}
       <StrategyGenerator onGenerated={handleGenerated} />
 
-      {/* Strategy Templates */}
       <div>
         <h2 className="text-sm font-medium uppercase tracking-wider text-gray-400 mb-3">
           Templates
@@ -203,7 +222,6 @@ export default function StrategyPage() {
         </div>
       </div>
 
-      {/* Risk Score */}
       {selectedStrategy && (
         <RiskScore
           assessment={riskAssessment}
@@ -212,13 +230,12 @@ export default function StrategyPage() {
         />
       )}
 
-      {/* Execution */}
       {selectedStrategy && (
         <div className="rounded-xl border border-border-subtle bg-bg-card p-6">
-          <h2 className="text-lg font-semibold text-white mb-2">Execute Strategy</h2>
+          <h2 className="text-lg font-semibold text-white mb-2">Submit Strategy</h2>
           <p className="text-sm text-gray-400 mb-4">
             Strategy: <span className="text-white font-medium">{selectedStrategy.name}</span>
-            <span className="ml-2 text-gray-600 text-xs">— execution is private, results are on-chain</span>
+            <span className="ml-2 text-gray-600 text-xs">- executor settles the request on-chain</span>
           </p>
 
           {executionState !== "idle" && executionState !== "error" && (
@@ -239,9 +256,28 @@ export default function StrategyPage() {
             </p>
           )}
 
+          {activeJob && (
+            <div className="mb-4 rounded-lg border border-border-subtle bg-bg-dark px-4 py-3 text-sm text-gray-400">
+              <p>Job ID: <span className="font-mono text-gray-300">{activeJob.id}</span></p>
+              {activeJob.txHash && (
+                <p className="mt-2">
+                  Settlement tx:{" "}
+                  <a
+                    href={`${explorerBase}/tx/${activeJob.txHash}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-mono text-vault-cyan hover:underline"
+                  >
+                    {activeJob.txHash}
+                  </a>
+                </p>
+              )}
+            </div>
+          )}
+
           {!riskAssessment && !riskLoading && selectedStrategy && (
             <p className="mb-4 text-xs text-yellow-500">
-              Risk score is loading — execute button unlocks once risk assessment completes.
+              Risk score is loading - submit unlocks once the assessment completes.
             </p>
           )}
 
@@ -251,21 +287,19 @@ export default function StrategyPage() {
             className="w-full rounded-lg bg-vault-green py-3 text-sm font-semibold text-bg-dark hover:bg-vault-green-dark transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {executionState === "idle" || executionState === "error"
-              ? "Execute Strategy"
-              : "Executing…"}
+              ? "Submit to Executor"
+              : "Submitting..."}
           </button>
         </div>
       )}
 
-      {/* Aggressive confirmation modal */}
       {showAggressiveModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
           <div className="rounded-xl border border-risk-red bg-bg-card p-6 max-w-sm mx-4 shadow-xl">
             <h3 className="text-lg font-bold text-white mb-2">High Risk Strategy</h3>
             <p className="text-sm text-gray-400 mb-4">
-              This strategy is rated <span className="text-risk-red font-semibold">Aggressive</span>.
-              It carries higher execution risk and potential for loss.
-              Are you sure you want to proceed?
+              This mandate is rated <span className="text-risk-red font-semibold">Aggressive</span>.
+              It carries elevated execution and market risk. Are you sure you want to proceed?
             </p>
             <div className="flex gap-3">
               <button
@@ -281,7 +315,7 @@ export default function StrategyPage() {
                 }}
                 className="flex-1 rounded-lg bg-risk-red py-2 text-sm font-semibold text-white hover:opacity-80 transition-opacity"
               >
-                Execute Anyway
+                Submit Anyway
               </button>
             </div>
           </div>

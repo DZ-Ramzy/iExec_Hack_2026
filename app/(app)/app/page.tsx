@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { formatUnits } from "viem";
 import { useAccount, usePublicClient } from "wagmi";
 import type { Address } from "viem";
 import Link from "next/link";
@@ -10,6 +11,9 @@ import type { VaultStats as VaultStatsType, UserPosition } from "@/types/vault";
 
 const VAULT_ADDRESS = (process.env.NEXT_PUBLIC_VAULT_ADDRESS ?? "") as Address;
 const SHARE_ADDRESS = (process.env.NEXT_PUBLIC_SHARE_TOKEN_ADDRESS ?? "") as Address;
+const ASSET_SYMBOL = process.env.NEXT_PUBLIC_ASSET_SYMBOL ?? "USDC";
+const ASSET_DECIMALS = Number(process.env.NEXT_PUBLIC_ASSET_DECIMALS ?? 6);
+const CHAIN_NAME = process.env.NEXT_PUBLIC_CHAIN_NAME ?? "Arbitrum Sepolia";
 
 const PLACEHOLDER_STATS: VaultStatsType = {
   totalAssets: 0n,
@@ -52,7 +56,7 @@ export default function DashboardPage() {
       <div>
         <h1 className="text-2xl font-bold text-white">Vault Dashboard</h1>
         <p className="mt-1 text-sm text-gray-400">
-          Private strategy vault — balances and execution details are encrypted.
+          Public testnet vault with executor-only settlement and on-chain records.
         </p>
       </div>
 
@@ -69,24 +73,14 @@ export default function DashboardPage() {
           <p className="text-sm text-gray-600">Connect your wallet to view your position.</p>
         ) : position && position.shares > 0n ? (
           <div className="space-y-3">
-            <div className="flex items-center gap-6">
-              <div>
-                <p className="text-xs text-gray-500">Shares (masked)</p>
-                <p className="text-lg font-mono font-semibold text-white">
-                  ████████
-                  <span className="ml-2 text-xs text-gray-600 font-sans font-normal">Confidential Token</span>
-                </p>
-              </div>
-              <div className="h-8 w-px bg-border-subtle" />
-              <div>
-                <p className="text-xs text-gray-500">Encrypted balance</p>
-                <p className="font-mono text-xs text-gray-400 mt-0.5">
-                  {position.encryptedBalance.slice(0, 14)}…
-                </p>
-              </div>
+            <div>
+              <p className="text-xs text-gray-500">Vault shares</p>
+              <p className="text-lg font-mono font-semibold text-white">
+                {formatUnits(position.shares, ASSET_DECIMALS)} {ASSET_SYMBOL}
+              </p>
             </div>
             <p className="text-xs text-gray-600">
-              Balance is stored as an encrypted hash on-chain — readable only by you.
+              Shares are standard ERC-20 vault receipts, not hidden balances.
             </p>
           </div>
         ) : (
@@ -112,7 +106,7 @@ export default function DashboardPage() {
               href="/strategy"
               className="rounded-lg bg-vault-green/10 border border-vault-green/30 px-4 py-3 text-sm text-vault-green hover:bg-vault-green/20 transition-colors"
             >
-              → Select or generate a strategy
+              → Submit a strategy mandate
             </Link>
             <Link
               href="/deposit"
@@ -124,21 +118,21 @@ export default function DashboardPage() {
               href="/performance"
               className="rounded-lg bg-bg-dark border border-border-subtle px-4 py-3 text-sm text-gray-400 hover:text-white hover:border-gray-600 transition-colors"
             >
-              → View performance
+              → View settlements
             </Link>
           </div>
         </div>
 
         <div className="rounded-xl border border-border-subtle bg-bg-card p-5">
           <h2 className="text-sm font-medium uppercase tracking-wider text-gray-400 mb-3">
-            Privacy Status
+            Live Status
           </h2>
           <div className="space-y-2">
             {[
-              { label: "Balances", status: "Encrypted" },
-              { label: "Strategy params", status: "Private" },
-              { label: "Execution logs", status: "In TEE" },
-              { label: "Results", status: "On-chain" },
+              { label: "Chain", status: CHAIN_NAME },
+              { label: "Execution model", status: "Backend executor" },
+              { label: "Settlements", status: "On-chain" },
+              { label: "Share token", status: "ERC-20 receipt" },
             ].map(({ label, status }) => (
               <div key={label} className="flex justify-between text-sm">
                 <span className="text-gray-400">{label}</span>

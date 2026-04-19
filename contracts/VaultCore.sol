@@ -4,24 +4,24 @@ pragma solidity ^0.8.24;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
 import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
-import "./ConfidentialToken.sol";
+import "./VaultShareToken.sol";
 
 /**
  * @title VaultCore
  * @dev Core vault contract. Handles deposit, withdraw, share accounting,
- *      and settlement of confidential execution results.
+ *      and settlement of executor-reported strategy results.
  *
  * Share accounting follows ERC-4626 ratio math:
  *   - First deposit: shares = assets (1:1)
  *   - Subsequent: shares = (assets * totalShares) / totalAssets
  *
- * The `settle()` function is called by the off-chain executor after a
- * confidential execution completes. It records the result hash and updates
- * the reported APY. No execution state is stored — only sanitised output.
+ * The `settle()` function is called by the authorised off-chain executor after
+ * it processes a strategy request. It records a request hash and the latest
+ * reported APY. No protocol-specific execution state is stored on-chain.
  */
 contract VaultCore is Ownable, ReentrancyGuard {
     IERC20 public immutable asset;
-    ConfidentialToken public immutable share;
+    VaultShareToken public immutable share;
 
     uint256 public totalAssets;
     uint256 public totalShares;
@@ -31,22 +31,17 @@ contract VaultCore is Ownable, ReentrancyGuard {
 
     uint256 public lastSettleTimestamp;
 
-    /// @dev Address authorised to call settle(). Set to the deployer; updateable by owner.
+    /// @dev Address authorised to call settle(). Updateable by owner.
     address public executor;
-
-    // ────────────────────────────────────────────────────────────────────────
-    // Events — sanitised: no raw positions or strategy params emitted
-    // ────────────────────────────────────────────────────────────────────────
 
     event Deposited(address indexed user, uint256 assets, uint256 shares);
     event Withdrawn(address indexed user, uint256 shares, uint256 assets);
-
-    /// @dev Only resultHash and APY are emitted. Strategy internals stay in the TEE.
-    event StrategyExecuted(bytes32 indexed resultHash, uint256 newAPY, uint256 timestamp);
-
-    // ────────────────────────────────────────────────────────────────────────
-    // Constructor
-    // ────────────────────────────────────────────────────────────────────────
+    event StrategySettled(
+        bytes32 indexed resultHash,
+        uint256 reportedAPY,
+        uint256 timestamp,
+        address indexed executor
+    );
 
     constructor(address asset_, address share_, address executor_)
         Ownable(msg.sender)
@@ -56,17 +51,10 @@ contract VaultCore is Ownable, ReentrancyGuard {
         require(executor_ != address(0), "VaultCore: zero executor");
 
         asset = IERC20(asset_);
-        share = ConfidentialToken(share_);
+        share = VaultShareToken(share_);
         executor = executor_;
     }
 
-    // ────────────────────────────────────────────────────────────────────────
-    // Core functions
-    // ────────────────────────────────────────────────────────────────────────
-
-    /**
-     * @dev Deposit `amount` of asset tokens and receive vault shares.
-     */
     function deposit(uint256 amount) external nonReentrant {
         require(amount > 0, "VaultCore: zero amount");
 
@@ -76,19 +64,14 @@ contract VaultCore is Ownable, ReentrancyGuard {
         totalAssets += amount;
         totalShares += newShares;
 
-        // Pull asset from depositor
         bool ok = asset.transferFrom(msg.sender, address(this), amount);
         require(ok, "VaultCore: transfer failed");
 
-        // Mint Confidential Token shares
         share.mint(msg.sender, newShares);
 
         emit Deposited(msg.sender, amount, newShares);
     }
 
-    /**
-     * @dev Burn `shares` and receive proportional underlying assets.
-     */
     function withdraw(uint256 shares_) external nonReentrant {
         require(shares_ > 0, "VaultCore: zero shares");
         require(share.balanceOf(msg.sender) >= shares_, "VaultCore: insufficient shares");
@@ -100,10 +83,8 @@ contract VaultCore is Ownable, ReentrancyGuard {
         totalShares -= shares_;
         totalAssets -= assets;
 
-        // Burn shares
         share.burn(msg.sender, shares_);
 
-        // Return assets
         bool ok = asset.transfer(msg.sender, assets);
         require(ok, "VaultCore: transfer failed");
 
@@ -111,9 +92,8 @@ contract VaultCore is Ownable, ReentrancyGuard {
     }
 
     /**
-     * @dev Record confidential execution result on-chain.
-     *      Only the result hash and new APY are stored — no strategy internals.
-     *      Callable only by the authorised executor address.
+     * @dev Record executor-reported strategy output on-chain.
+     *      Only a request hash and reported APY are stored.
      */
     function settle(bytes32 resultHash, uint256 newAPY) external {
         require(msg.sender == executor, "VaultCore: not executor");
@@ -122,20 +102,13 @@ contract VaultCore is Ownable, ReentrancyGuard {
         currentAPY = newAPY;
         lastSettleTimestamp = block.timestamp;
 
-        emit StrategyExecuted(resultHash, newAPY, block.timestamp);
+        emit StrategySettled(resultHash, newAPY, block.timestamp, msg.sender);
     }
 
-    /**
-     * @dev Update the executor address. Only callable by owner.
-     */
     function setExecutor(address newExecutor) external onlyOwner {
         require(newExecutor != address(0), "VaultCore: zero executor");
         executor = newExecutor;
     }
-
-    // ────────────────────────────────────────────────────────────────────────
-    // View helpers
-    // ────────────────────────────────────────────────────────────────────────
 
     function previewDeposit(uint256 amount) external view returns (uint256) {
         return convertToShares(amount);
@@ -147,7 +120,7 @@ contract VaultCore is Ownable, ReentrancyGuard {
 
     function convertToShares(uint256 assets) public view returns (uint256) {
         if (totalShares == 0 || totalAssets == 0) {
-            return assets; // 1:1 on first deposit
+            return assets;
         }
         return (assets * totalShares) / totalAssets;
     }

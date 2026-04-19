@@ -5,7 +5,7 @@ import { ChainGPTAPIError } from "./generate";
 const CHAINGPT_API_URL = "https://api.chaingpt.org/chat/completions";
 
 const RISK_SYSTEM_PROMPT = `You are a DeFi risk assessment assistant.
-When given a strategy configuration, respond with ONLY a valid JSON object — no markdown, no explanation.
+When given a strategy configuration, respond with ONLY a valid JSON object - no markdown, no explanation.
 
 The JSON must exactly match this schema:
 {
@@ -22,58 +22,13 @@ Risk score guidance:
 
 Respond with ONLY the JSON object, nothing else.`;
 
-const CANNED_RISK: Record<RiskLevel, RiskAssessment> = {
-  conservative: {
-    score: 18,
-    level: "conservative",
-    factors: [
-      "Lending protocols carry smart contract risk",
-      "Stablecoin de-peg risk (low probability)",
-      "Interest rate fluctuations may reduce yield",
-    ],
-    recommendation:
-      "Suitable for capital preservation. Diversify across lending protocols to reduce single-protocol risk.",
-  },
-  moderate: {
-    score: 45,
-    level: "moderate",
-    factors: [
-      "ETH price volatility exposure",
-      "Rebalancing costs erode returns in choppy markets",
-      "Smart contract risk in DEX interactions",
-      "Liquidation risk if collateral ratio degrades",
-    ],
-    recommendation:
-      "Acceptable for medium-term yield. Monitor ETH/stablecoin ratio and set rebalancing thresholds conservatively.",
-  },
-  aggressive: {
-    score: 72,
-    level: "aggressive",
-    factors: [
-      "Arbitrage opportunities may disappear rapidly",
-      "High gas costs in competitive MEV environments",
-      "Multi-protocol exposure multiplies smart contract risk",
-      "Block timing sensitivity — execution may fail under congestion",
-      "PnL can be negative if price discrepancies close before execution",
-    ],
-    recommendation:
-      "High risk / high reward. Only suitable for capital you can afford to lose. Ensure vault has sufficient buffer for gas costs.",
-  },
-};
-
 export async function analyzeRisk(
   request: ChainGPTRiskRequest
 ): Promise<RiskAssessment> {
-  // Dev mock
-  if (process.env.CHAINGPT_MOCK === "true") {
-    await new Promise<void>((r) => setTimeout(r, 600));
-    return CANNED_RISK[request.riskLevel];
-  }
-
   const apiKey = process.env.CHAINGPT_API_KEY;
   if (!apiKey) {
     throw new ChainGPTAPIError(
-      "CHAINGPT_API_KEY is not set. Set CHAINGPT_MOCK=true for dev.",
+      "CHAINGPT_API_KEY is not set. Add it to your environment before using risk scoring.",
       500,
       "MISSING_API_KEY"
     );
@@ -112,8 +67,15 @@ Allocation: ${JSON.stringify(request.allocationParams)}`;
 
   if (!response.ok) {
     let body = "";
-    try { body = await response.text(); } catch { /* ignore */ }
-    throw new ChainGPTAPIError(`ChainGPT API error ${response.status}: ${body.slice(0, 300)}`, response.status);
+    try {
+      body = await response.text();
+    } catch {
+      body = "";
+    }
+    throw new ChainGPTAPIError(
+      `ChainGPT API error ${response.status}: ${body.slice(0, 300)}`,
+      response.status
+    );
   }
 
   let data: unknown;

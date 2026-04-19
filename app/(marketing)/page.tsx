@@ -1,73 +1,40 @@
 import Link from "next/link";
 
-const PROBLEMS = [
-  {
-    index: "01",
-    title: "Every position is public",
-    body: "Bots watch vault deposits, timing, and allocations as soon as they touch the chain.",
-  },
-  {
-    index: "02",
-    title: "Strategies get front-run",
-    body: "Pending execution can be read and exploited before settlement, leaking value into the mempool.",
-  },
-  {
-    index: "03",
-    title: "Alpha leaks immediately",
-    body: "A profitable allocation becomes a public template the moment strategy state is visible on-chain.",
-  },
-];
-
 const FEATURES = [
   {
-    tag: "Execution",
-    title: "Confidential execution in TEE",
-    body: "Strategy logic runs inside a hardware-attested enclave. Inputs stay private and the chain sees only the settled result.",
-    detail: "Built around iExec NOX.",
+    tag: "On-chain",
+    title: "Real public testnet settlement",
+    body: "Wallet approvals, deposits, withdrawals, and executor settlements are sent to a live public EVM testnet.",
+    detail: "Arbitrum Sepolia default.",
   },
   {
-    tag: "Balances",
-    title: "Encrypted user exposure",
-    body: "Vault shares behave like confidential positions, hiding balance size and entry timing from public observers.",
-    detail: "Private by holder, not by operator.",
+    tag: "Executor",
+    title: "Backend executor flow",
+    body: "Users submit strategy mandates and a backend executor wallet settles the request on-chain with a recorded result hash.",
+    detail: "No client-side settle shortcut.",
   },
   {
-    tag: "Strategy",
-    title: "AI-assisted setup with guardrails",
-    body: "ChainGPT can turn user intent into typed strategy parameters and a risk score before any capital moves.",
-    detail: "The user still reviews and approves every step.",
+    tag: "AI",
+    title: "Live ChainGPT integration",
+    body: "Strategy generation and risk scoring call the real API and fail loudly if credentials are missing.",
+    detail: "No canned responses.",
   },
 ];
 
 const FLOW_STEPS = [
-  { n: "01", label: "Connect wallet", sub: "Start from a standard wallet flow." },
-  { n: "02", label: "Choose a strategy", sub: "Pick a template or generate one from natural language." },
-  { n: "03", label: "Review the score", sub: "Risk stays advisory and visible before execution." },
-  { n: "04", label: "Deposit capital", sub: "USDC enters the vault and the user receives private exposure." },
-  { n: "05", label: "Execute privately", sub: "Rebalancing logic runs inside a secure enclave." },
-  { n: "06", label: "Settle on-chain", sub: "Performance is visible. Internal logic stays hidden." },
-];
-
-const SPONSORS = [
-  {
-    name: "iExec",
-    role: "Confidential execution layer",
-    desc: "NOX enclave environment and confidential token infrastructure.",
-    core: true,
-  },
-  {
-    name: "ChainGPT",
-    role: "AI strategy layer",
-    desc: "Natural language to typed strategy configuration and risk analysis.",
-    core: false,
-  },
+  { n: "01", label: "Connect wallet", sub: "Authenticate and connect your wallet on public testnet." },
+  { n: "02", label: "Deposit asset", sub: "Approve the testnet ERC-20 and deposit into the vault." },
+  { n: "03", label: "Generate or pick", sub: "Choose a mandate template or create one with ChainGPT." },
+  { n: "04", label: "Review risk", sub: "Inspect the live risk output before submission." },
+  { n: "05", label: "Submit to executor", sub: "The backend executor picks up the request and settles it on-chain." },
+  { n: "06", label: "Track results", sub: "View the reported APY and settlement transaction in the app and explorer." },
 ];
 
 const SIGNALS = [
-  { value: "100%", label: "Strategy privacy" },
-  { value: "TEE", label: "Attested execution" },
-  { value: "0", label: "Internal state exposed" },
-  { value: "<5m", label: "From wallet to vault" },
+  { value: "Live", label: "Wallet transactions" },
+  { value: "API", label: "ChainGPT generation" },
+  { value: "On-chain", label: "Settlement record" },
+  { value: "Honest", label: "No fake privacy claims" },
 ];
 
 export default function LandingPage() {
@@ -82,10 +49,10 @@ export default function LandingPage() {
             </div>
             <div className="leading-none">
               <span className="vault-wordmark block text-lg font-semibold text-white">
-                Private Vault
+                Strategy Vault
               </span>
               <span className="mt-1 block text-[10px] uppercase tracking-[0.28em] text-gray-500">
-                Confidential capital
+                Public testnet product
               </span>
             </div>
           </div>
@@ -118,19 +85,19 @@ export default function LandingPage() {
           <div className="max-w-3xl">
             <div className="data-pill">
               <span className="h-2 w-2 rounded-full bg-vault-green" />
-              Built for iExec Hack 2026
+              Built for a real public deployment path
             </div>
 
             <h1 className="vault-wordmark mt-8 max-w-4xl text-5xl font-semibold leading-[0.94] tracking-[-0.05em] text-white sm:text-6xl lg:text-7xl">
-              Protect alpha.
+              Real wallet flow.
               <br />
-              Settle on-chain.
+              Real chain settlement.
               <br />
-              Keep the strategy private.
+              No mock runtime.
             </h1>
 
             <p className="mt-8 max-w-2xl text-lg leading-8 text-gray-400">
-              Private Vault is a confidential DeFi vault interface for users who want automated yield without exposing allocation logic, position size, or execution timing to the public chain.
+              Strategy Vault is a public-testnet DeFi interface that turns user intent into typed strategy mandates, settles executor output on-chain, and removes the fake privacy claims from the original prototype.
             </p>
 
             <div className="mt-10 flex flex-col gap-4 sm:flex-row">
@@ -154,13 +121,13 @@ export default function LandingPage() {
             <div className="relative">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="section-kicker">Visibility map</p>
+                  <p className="section-kicker">Deployment model</p>
                   <h2 className="mt-3 text-2xl font-semibold text-white">
-                    Public results. Hidden internals.
+                    Honest about what runs where
                   </h2>
                 </div>
                 <span className="rounded-full border border-vault-cyan/20 bg-vault-cyan/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-vault-cyan">
-                  Live model
+                  Live path
                 </span>
               </div>
 
@@ -169,19 +136,19 @@ export default function LandingPage() {
               <div className="mt-6 space-y-4">
                 {[
                   {
-                    label: "Vault inflow",
-                    publicValue: "25,000 USDC",
-                    privateValue: "████████",
+                    label: "Wallet actions",
+                    publicValue: "Public testnet txs",
+                    privateValue: "User-signed",
                   },
                   {
-                    label: "Strategy allocation",
-                    publicValue: "Aave / Compound split",
-                    privateValue: "TEE sealed",
+                    label: "Strategy request",
+                    publicValue: "API + job record",
+                    privateValue: "Executor queue",
                   },
                   {
-                    label: "User position",
-                    publicValue: "24,876.43 USDC",
-                    privateValue: "Holder only",
+                    label: "Settlement output",
+                    publicValue: "Hash + APY + tx",
+                    privateValue: "No fake TEE claim",
                   },
                 ].map(({ label, publicValue, privateValue }) => (
                   <div key={label} className="surface-card relative p-4">
@@ -191,7 +158,7 @@ export default function LandingPage() {
                       </p>
                       <div className="rounded-2xl border border-risk-red/20 bg-risk-red/10 px-4 py-3">
                         <p className="text-[10px] uppercase tracking-[0.22em] text-risk-red">
-                          Public vault
+                          Public side
                         </p>
                         <p className="mt-1 font-mono text-sm text-gray-200">
                           {publicValue}
@@ -199,7 +166,7 @@ export default function LandingPage() {
                       </div>
                       <div className="rounded-2xl border border-vault-green/20 bg-vault-green/10 px-4 py-3">
                         <p className="text-[10px] uppercase tracking-[0.22em] text-vault-green">
-                          Private vault
+                          Controlled side
                         </p>
                         <p className="mt-1 font-mono text-sm text-white">
                           {privateValue}
@@ -209,10 +176,6 @@ export default function LandingPage() {
                   </div>
                 ))}
               </div>
-
-              <p className="mt-6 text-sm text-gray-500">
-                The design language stays calm and deliberate: the system shows proof of control, not noise.
-              </p>
             </div>
           </div>
         </div>
@@ -227,45 +190,16 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section className="border-t border-white/5 px-6 py-24">
-        <div className="mx-auto max-w-6xl">
-          <div className="max-w-2xl">
-            <p className="section-kicker">The problem</p>
-            <h2 className="mt-4 text-3xl font-semibold text-white sm:text-4xl">
-              Transparent by default. Vulnerable by design.
-            </h2>
-            <p className="mt-5 max-w-xl text-base leading-7 text-gray-400">
-              Most vault interfaces optimize for visible TVL and public strategy signaling. That is useful for dashboards and dangerous for users.
-            </p>
-          </div>
-
-          <div className="mt-12 grid gap-6 lg:grid-cols-3">
-            {PROBLEMS.map(({ index, title, body }) => (
-              <div key={title} className="surface-card p-7">
-                <div className="flex items-center justify-between">
-                  <span className="rounded-full border border-white/10 px-3 py-1 text-[11px] uppercase tracking-[0.22em] text-gray-500">
-                    Risk {index}
-                  </span>
-                  <span className="text-sm font-medium text-vault-cyan">Visible</span>
-                </div>
-                <h3 className="mt-8 text-xl font-semibold text-white">{title}</h3>
-                <p className="mt-4 text-sm leading-7 text-gray-400">{body}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
       <section id="features" className="border-t border-white/5 px-6 py-24">
         <div className="mx-auto max-w-6xl">
           <div className="grid gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
             <div>
-              <p className="section-kicker">How we solve it</p>
+              <p className="section-kicker">What changed</p>
               <h2 className="mt-4 text-3xl font-semibold text-white sm:text-4xl">
-                A privacy-first interface for strategy infrastructure.
+                Prototype claims removed. Real plumbing added.
               </h2>
               <p className="mt-5 text-base leading-7 text-gray-400">
-                The visual system mirrors the product architecture: hard edges, layered surfaces, controlled highlights, and a strict separation between what is public and what remains sealed.
+                The app now targets a public testnet, uses a backend executor wallet, and refuses to return canned AI or fake TEE responses.
               </p>
             </div>
 
@@ -296,7 +230,7 @@ export default function LandingPage() {
           <div className="text-center">
             <p className="section-kicker">User flow</p>
             <h2 className="mt-4 text-3xl font-semibold text-white sm:text-4xl">
-              From wallet to private execution in six deliberate steps.
+              From wallet to settlement in six deliberate steps.
             </h2>
           </div>
 
@@ -320,50 +254,13 @@ export default function LandingPage() {
 
       <section className="border-t border-white/5 px-6 py-24">
         <div className="mx-auto max-w-4xl">
-          <div className="text-center">
-            <p className="section-kicker">Powered by</p>
-            <h2 className="mt-4 text-3xl font-semibold text-white sm:text-4xl">
-              Sponsor infrastructure, clearly expressed.
-            </h2>
-          </div>
-
-          <div className="mt-12 grid gap-6 sm:grid-cols-2">
-            {SPONSORS.map(({ name, role, desc, core }) => (
-              <div
-                key={name}
-                className={core ? "surface-strong p-7" : "surface-card p-7"}
-              >
-                <div className="flex items-center justify-between">
-                  <h3 className="text-2xl font-semibold text-white">{name}</h3>
-                  {core ? (
-                    <span className="rounded-full border border-vault-green/20 bg-vault-green/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-vault-green">
-                      Core
-                    </span>
-                  ) : null}
-                </div>
-                <p className="mt-4 text-sm font-medium uppercase tracking-[0.18em] text-vault-cyan">
-                  {role}
-                </p>
-                <p className="mt-4 text-sm leading-7 text-gray-400">{desc}</p>
-              </div>
-            ))}
-          </div>
-
-          <p className="mx-auto mt-10 max-w-2xl text-center text-sm leading-7 text-gray-500">
-            Privacy is the core proposition. AI is the acceleration layer. The interface is designed to make that hierarchy obvious from the first screen.
-          </p>
-        </div>
-      </section>
-
-      <section className="border-t border-white/5 px-6 py-24">
-        <div className="mx-auto max-w-4xl">
           <div className="surface-strong px-8 py-12 text-center sm:px-12">
             <p className="section-kicker">Launch</p>
             <h2 className="mt-4 text-3xl font-semibold text-white sm:text-5xl">
-              Your strategy stays yours.
+              Build on real rails first.
             </h2>
             <p className="mx-auto mt-5 max-w-2xl text-base leading-8 text-gray-400">
-              Connect a wallet, configure a strategy, and move into a vault experience built around discretion rather than exposure.
+              Connect a wallet, deposit a live testnet asset, submit a strategy mandate, and inspect the settlement transaction directly on-chain.
             </p>
             <Link
               href="/app"
@@ -377,7 +274,7 @@ export default function LandingPage() {
 
       <footer className="border-t border-white/5 px-6 py-8">
         <p className="text-center text-xs uppercase tracking-[0.2em] text-gray-600">
-          Private AI Strategy Vault - iExec Hack 2026 - Prototype only
+          Strategy Vault - public testnet implementation
         </p>
       </footer>
     </div>

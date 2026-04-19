@@ -8,8 +8,6 @@ export type VaultStats = {
 
 export type UserPosition = {
   shares: bigint;
-  /** Opaque keccak256 hash of (address, balance, nonce) — not the actual balance */
-  encryptedBalance: `0x${string}`;
   depositedAt: number;
 };
 

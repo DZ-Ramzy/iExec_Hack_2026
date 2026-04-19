@@ -55,7 +55,7 @@ export function StrategyGenerator({ onGenerated }: Props) {
           </div>
           <div>
             <p className="font-medium text-white">Generate with AI</p>
-            <p className="text-xs text-gray-500">Describe your goal — ChainGPT builds the config</p>
+            <p className="text-xs text-gray-500">Live ChainGPT request for a typed strategy mandate</p>
           </div>
         </div>
         <span className={`text-gray-500 transition-transform ${isExpanded ? "rotate-180" : ""}`}>
@@ -67,12 +67,12 @@ export function StrategyGenerator({ onGenerated }: Props) {
         <form onSubmit={handleGenerate} className="border-t border-border-subtle p-5 space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-1">
-              Describe your investment goal
+              Describe your allocation goal
             </label>
             <textarea
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              placeholder="e.g. I want low-risk yield on stablecoins with minimal exposure"
+              placeholder="e.g. I want conservative stablecoin yield with clear risk controls"
               rows={3}
               className="w-full resize-none rounded-lg border border-border-subtle bg-bg-dark px-4 py-3 text-white placeholder-gray-600 focus:border-vault-green focus:outline-none"
               disabled={isLoading}
@@ -93,7 +93,7 @@ export function StrategyGenerator({ onGenerated }: Props) {
             {isLoading && (
               <span className="h-4 w-4 rounded-full border-2 border-bg-dark border-t-transparent animate-spin" />
             )}
-            {isLoading ? "Generating…" : "Generate Strategy"}
+            {isLoading ? "Generating..." : "Generate Strategy"}
           </button>
         </form>
       )}

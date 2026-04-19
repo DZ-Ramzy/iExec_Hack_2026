@@ -11,26 +11,30 @@ type Props = {
   errorMessage: string | null;
 };
 
+const ASSET_SYMBOL = process.env.NEXT_PUBLIC_ASSET_SYMBOL ?? "USDC";
+const ASSET_DECIMALS = Number(process.env.NEXT_PUBLIC_ASSET_DECIMALS ?? 6);
+const ASSET_SCALE = 10 ** ASSET_DECIMALS;
+
 export function WithdrawForm({ shares, previewAssets, onWithdraw, state, errorMessage }: Props) {
   const [inputValue, setInputValue] = useState("");
 
   const isDisabled = state !== "idle";
 
   function handleMax() {
-    setInputValue((Number(shares) / 1e18).toFixed(6));
+    setInputValue((Number(shares) / ASSET_SCALE).toFixed(6));
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const parsed = parseFloat(inputValue);
     if (isNaN(parsed) || parsed <= 0) return;
-    const sharesBigInt = BigInt(Math.floor(parsed * 1e18));
+    const sharesBigInt = BigInt(Math.floor(parsed * ASSET_SCALE));
     await onWithdraw(sharesBigInt);
   }
 
   const buttonLabel: Record<WithdrawState, string> = {
     idle: "Withdraw",
-    withdrawing: "Withdrawing…",
+    withdrawing: "Withdrawing...",
     success: "Withdrawn",
     error: "Retry",
   };
@@ -62,11 +66,11 @@ export function WithdrawForm({ shares, previewAssets, onWithdraw, state, errorMe
           </button>
         </div>
         <p className="mt-1 text-xs text-gray-500">
-          Your shares: {(Number(shares) / 1e18).toFixed(6)}
+          Your shares: {(Number(shares) / ASSET_SCALE).toFixed(6)}
         </p>
         {previewAssets > 0n && (
           <p className="mt-1 text-xs text-vault-green">
-            ≈ {(Number(previewAssets) / 1e6).toFixed(2)} USDC to receive
+            ≈ {(Number(previewAssets) / ASSET_SCALE).toFixed(2)} {ASSET_SYMBOL} to receive
           </p>
         )}
       </div>

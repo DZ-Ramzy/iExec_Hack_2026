@@ -1,42 +1,39 @@
 import type { StrategyConfig } from "@/types/strategy";
 
 /**
- * Hardcoded strategy templates for MVP.
- * At minimum YIELD_STABLE must work end-to-end per CLAUDE.md.
- *
- * allocationParams: percentage splits (must sum to 100 per strategy).
- * targetAPY: in basis points (500 = 5.00%).
+ * Public strategy mandates used by the live testnet app.
+ * These describe the desired allocation profile for executor review.
  */
 export const STRATEGY_TEMPLATES: StrategyConfig[] = [
   {
-    id: "yield-stable",
-    name: "Stable Yield",
+    id: "stable-lending-mandate",
+    name: "Stable Lending Mandate",
     description:
-      "Lend stablecoins across Aave and Compound with automatic rebalancing to the highest yield. Low risk, consistent returns.",
+      "A conservative lending mandate centered on stablecoin deployment across large lending venues.",
     riskLevel: "conservative",
-    targetAPY: 500, // 5.00%
+    targetAPY: 500,
     allocationParams: { aave: 60, compound: 40 },
     protocols: ["Aave", "Compound"],
-    createdAt: 0, // set at runtime
+    createdAt: 0,
   },
   {
-    id: "rebalance-60-40",
-    name: "60/40 Rebalance",
+    id: "balanced-eth-mandate",
+    name: "Balanced ETH Mandate",
     description:
-      "Maintain a 60/40 split between ETH and stablecoins. Auto-rebalances when drift exceeds 5%. Moderate volatility exposure.",
+      "A moderate mandate that keeps exposure split between ETH and stable assets with periodic rebalancing.",
     riskLevel: "moderate",
-    targetAPY: 800, // 8.00%
+    targetAPY: 800,
     allocationParams: { eth: 60, usdc: 40 },
     protocols: ["Uniswap", "Aave"],
     createdAt: 0,
   },
   {
-    id: "arb-dex",
-    name: "DEX Arbitrage",
+    id: "dex-spread-mandate",
+    name: "DEX Spread Mandate",
     description:
-      "Capture price discrepancies between Uniswap and Curve within single blocks. Higher return potential with elevated execution risk.",
+      "An aggressive mandate aimed at short-lived spread capture across major DEX venues.",
     riskLevel: "aggressive",
-    targetAPY: 1500, // 15.00%
+    targetAPY: 1500,
     allocationParams: { uniswap: 50, curve: 50 },
     protocols: ["Uniswap", "Curve"],
     createdAt: 0,

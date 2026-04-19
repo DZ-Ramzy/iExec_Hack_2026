@@ -17,7 +17,7 @@ const POLL_INTERVAL_MS = 15_000;
 function ConnectPrompt() {
   return (
     <div className="rounded-xl border border-border-subtle bg-bg-card p-8 text-center">
-      <p className="text-gray-400">Connect your wallet to view performance data.</p>
+      <p className="text-gray-400">Connect your wallet to view settlement data.</p>
     </div>
   );
 }
@@ -25,9 +25,9 @@ function ConnectPrompt() {
 function EmptyState() {
   return (
     <div className="rounded-xl border border-border-subtle bg-bg-card p-12 text-center">
-      <p className="text-gray-400 mb-3">No execution data yet.</p>
+      <p className="text-gray-400 mb-3">No settlement data yet.</p>
       <p className="text-sm text-gray-600 mb-5">
-        Execute a strategy to see APY history and execution logs.
+        Submit a strategy request to see APY history and settlement logs.
       </p>
       <Link
         href="/strategy"
@@ -97,7 +97,7 @@ export default function PerformancePage() {
         <div>
           <h1 className="text-2xl font-bold text-white">Performance</h1>
           <p className="mt-1 text-sm text-gray-400">
-            Strategy results — internals are private, metrics are on-chain.
+            Executor-reported metrics are settled on-chain and refreshed every 15 seconds.
           </p>
         </div>
         {lastUpdated && (

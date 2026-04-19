@@ -18,17 +18,32 @@ export type ExecutionResult = {
   resultHash: `0x${string}`;
   /** Reported APY in basis points */
   reportedAPY: number;
-  /** PnL in basis points — can be negative */
-  pnlBps: number;
   executedAt: number;
-  /** Signature from mock NOX executor — 130 hex chars + 0x prefix */
-  mockSignature: `0x${string}`;
+  txHash: `0x${string}`;
+  executor: `0x${string}`;
+};
+
+export type ExecutionJobStatus = "queued" | "running" | "settled" | "failed";
+
+export type ExecutionJob = {
+  id: string;
+  strategyId: string;
+  strategyName: string;
+  status: ExecutionJobStatus;
+  requestedAt: number;
+  startedAt: number | null;
+  executedAt: number | null;
+  resultHash: `0x${string}` | null;
+  reportedAPY: number | null;
+  txHash: `0x${string}` | null;
+  executor: `0x${string}` | null;
+  error: string | null;
 };
 
 export type ExecutionState =
   | "idle"
-  | "generating"
-  | "enclave-running"
+  | "submitting"
+  | "queued"
   | "settling"
   | "complete"
   | "error";

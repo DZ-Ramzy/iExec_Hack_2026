@@ -10,13 +10,17 @@ type Props = {
   errorMessage: string | null;
 };
 
+const ASSET_SYMBOL = process.env.NEXT_PUBLIC_ASSET_SYMBOL ?? "USDC";
+const ASSET_DECIMALS = Number(process.env.NEXT_PUBLIC_ASSET_DECIMALS ?? 6);
+const ASSET_SCALE = 10 ** ASSET_DECIMALS;
+
 export function DepositForm({ usdcBalance, onDeposit, state, errorMessage }: Props) {
   const [inputValue, setInputValue] = useState("");
 
   const isDisabled = state !== "idle" && state !== "approved";
 
   function handleMax() {
-    const bal = Number(usdcBalance) / 1e6;
+    const bal = Number(usdcBalance) / ASSET_SCALE;
     setInputValue(bal.toFixed(2));
   }
 
@@ -24,15 +28,15 @@ export function DepositForm({ usdcBalance, onDeposit, state, errorMessage }: Pro
     e.preventDefault();
     const parsed = parseFloat(inputValue);
     if (isNaN(parsed) || parsed <= 0) return;
-    const amountBigInt = BigInt(Math.floor(parsed * 1e6));
+    const amountBigInt = BigInt(Math.floor(parsed * ASSET_SCALE));
     await onDeposit(amountBigInt);
   }
 
   const buttonLabel: Record<DepositState, string> = {
-    idle: "Approve USDC",
-    approving: "Approving…",
+    idle: `Approve ${ASSET_SYMBOL}`,
+    approving: "Approving...",
     approved: "Deposit",
-    depositing: "Depositing…",
+    depositing: "Depositing...",
     success: "Deposited",
     error: "Retry",
   };
@@ -41,7 +45,7 @@ export function DepositForm({ usdcBalance, onDeposit, state, errorMessage }: Pro
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
         <label className="block text-sm font-medium text-gray-300 mb-1">
-          Amount (USDC)
+          Amount ({ASSET_SYMBOL})
         </label>
         <div className="relative">
           <input
@@ -64,7 +68,7 @@ export function DepositForm({ usdcBalance, onDeposit, state, errorMessage }: Pro
           </button>
         </div>
         <p className="mt-1 text-xs text-gray-500">
-          Balance: {(Number(usdcBalance) / 1e6).toFixed(2)} USDC
+          Balance: {(Number(usdcBalance) / ASSET_SCALE).toFixed(2)} {ASSET_SYMBOL}
         </p>
       </div>
 

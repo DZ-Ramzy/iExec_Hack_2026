@@ -1,10 +1,10 @@
 import { expect } from "chai";
 import { ethers } from "hardhat";
-import type { VaultCore, ConfidentialToken, MockUSDC } from "../../typechain-types";
+import type { VaultCore, MockUSDC, VaultShareToken } from "../../typechain-types";
 
 describe("VaultCore", function () {
   let vault: VaultCore;
-  let token: ConfidentialToken;
+  let token: VaultShareToken;
   let usdc: MockUSDC;
   let owner: Awaited<ReturnType<typeof ethers.getSigner>>;
   let alice: Awaited<ReturnType<typeof ethers.getSigner>>;
@@ -20,8 +20,8 @@ describe("VaultCore", function () {
     usdc = await USDCFactory.deploy() as MockUSDC;
     await usdc.waitForDeployment();
 
-    const TokenFactory = await ethers.getContractFactory("ConfidentialToken");
-    token = await TokenFactory.deploy("Vault Share", "vSHARE") as ConfidentialToken;
+    const TokenFactory = await ethers.getContractFactory("VaultShareToken");
+    token = await TokenFactory.deploy("Vault Share", "vSHARE", 6) as VaultShareToken;
     await token.waitForDeployment();
 
     const VaultFactory = await ethers.getContractFactory("VaultCore");
@@ -141,13 +141,13 @@ describe("VaultCore", function () {
       expect(await vault.currentAPY()).to.equal(newAPY);
     });
 
-    it("emits StrategyExecuted event", async function () {
+    it("emits StrategySettled event", async function () {
       const tx = await vault.connect(executor).settle(resultHash, newAPY);
       const receipt = await tx.wait();
       const block = await ethers.provider.getBlock(receipt!.blockNumber);
       await expect(vault.connect(executor).settle(resultHash, newAPY))
-        .to.emit(vault, "StrategyExecuted")
-        .withArgs(resultHash, newAPY, block!.timestamp + 1);
+        .to.emit(vault, "StrategySettled")
+        .withArgs(resultHash, newAPY, block!.timestamp + 1, executor.address);
     });
 
     it("non-executor cannot settle", async function () {

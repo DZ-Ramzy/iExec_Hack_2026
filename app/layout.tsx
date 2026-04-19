@@ -4,9 +4,9 @@ import { Providers } from "@/lib/wagmi/providers";
 import { ToastProvider } from "@/components/ui/Toast";
 
 export const metadata: Metadata = {
-  title: "Private AI Strategy Vault",
+  title: "Strategy Vault",
   description:
-    "Confidential DeFi vault. Your strategy executes inside a secure enclave — balances encrypted, internals hidden, results on-chain.",
+    "Public testnet strategy vault with live wallet transactions, backend executor settlement, and on-chain execution records.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -14,9 +14,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body className="min-h-screen bg-bg-dark font-sans text-gray-100 antialiased">
         <Providers>
-          <ToastProvider>
-            {children}
-          </ToastProvider>
+          <ToastProvider>{children}</ToastProvider>
         </Providers>
       </body>
     </html>

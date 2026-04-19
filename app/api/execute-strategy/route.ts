@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createNOXClient } from "@/lib/nox/client";
+import { createExecutionJob } from "@/lib/execution/jobs";
+import { assertExecutorReady, processExecutionJob } from "@/lib/execution/executor";
 import type { StrategyConfig } from "@/types/strategy";
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
@@ -14,23 +15,20 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: "strategyConfig is required" }, { status: 400 });
   }
 
-  const client = createNOXClient();
-
-  // Encrypt config (simulates TEE input preparation)
-  const encryptedConfig = await client.encryptConfig(body.strategyConfig);
-
-  // Execute in confidential environment (2s mock delay)
-  const result = await client.execute(encryptedConfig);
-
-  // Verify the execution result signature — fail loudly if invalid
-  const verified = await client.verifyResult(result);
-  if (!verified) {
-    // This should never happen with the mock, but defensive
-    throw new Error(
-      `NOX execution result verification failed for strategy ${body.strategyConfig.id}. ` +
-      "Result signature is invalid. Do not settle this result on-chain."
+  try {
+    await assertExecutorReady();
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : String(error) },
+      { status: 500 }
     );
   }
 
-  return NextResponse.json(result);
+  const job = await createExecutionJob(body.strategyConfig);
+
+  void processExecutionJob(job.id, body.strategyConfig).catch((error) => {
+    console.error(`Execution job ${job.id} failed`, error);
+  });
+
+  return NextResponse.json({ job }, { status: 202 });
 }
